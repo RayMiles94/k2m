@@ -1,0 +1,6 @@
+CREATE DATABASE IF NOT EXISTS orders_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS inventory_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'demo'@'%' IDENTIFIED BY 'demopass';
+GRANT ALL PRIVILEGES ON orders_db.* TO 'demo'@'%';
+GRANT ALL PRIVILEGES ON inventory_db.* TO 'demo'@'%';
+FLUSH PRIVILEGES;
