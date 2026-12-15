@@ -41,6 +41,15 @@ services:
       timeout: 10s
       retries: 10
 
+  # Optional: Angular frontend served by nginx on http://localhost:4200
+  # Start with: docker compose --profile frontend up -d --build frontend
+  frontend:
+    build: ./frontend
+    container_name: demo-frontend
+    profiles: ["frontend"]
+    ports:
+      - "4200:80"
+
 volumes:
   mariadb_data:
   kafka_data:

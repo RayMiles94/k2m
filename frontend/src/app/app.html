@@ -1,0 +1,53 @@
+<header>
+  <h1>Orders <small>Angular &rarr; Gateway &rarr; Kafka</small></h1>
+  <span class="status" [class.down]="!gatewayUp()">
+    {{ gatewayUp() ? 'Gateway online' : 'Gateway offline' }}
+  </span>
+</header>
+
+<main>
+  <section class="card">
+    <h2>New order</h2>
+    <form (ngSubmit)="submit()">
+      <label>
+        Product
+        <input name="product" [(ngModel)]="product" required />
+      </label>
+      <label>
+        Quantity
+        <input name="quantity" type="number" min="1" [(ngModel)]="quantity" required />
+      </label>
+      <button type="submit" [disabled]="sending()">{{ sending() ? 'Sending...' : 'Place order' }}</button>
+    </form>
+    @if (message(); as m) {
+      <p class="msg" [class.error]="m.type === 'error'">{{ m.text }}</p>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Orders <small>({{ rows().length }})</small></h2>
+    @if (rows().length === 0) {
+      <p class="empty">No orders yet.</p>
+    } @else {
+      <table>
+        <thead>
+          <tr><th>#</th><th>Product</th><th>Qty</th><th>Created</th><th>Inventory</th></tr>
+        </thead>
+        <tbody>
+          @for (o of rows(); track o.id) {
+            <tr>
+              <td>{{ o.id }}</td>
+              <td>{{ o.product }}</td>
+              <td>{{ o.quantity }}</td>
+              <td>{{ o.createdAt | date: 'medium' }}</td>
+              <td><span class="badge" [class.done]="o.reserved">{{ o.reserved ? 'Reserved' : 'Pending' }}</span></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+    <p class="hint">
+      Refreshes every 3 s. "Reserved" appears once inventory-service has consumed the Kafka event.
+    </p>
+  </section>
+</main>

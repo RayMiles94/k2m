@@ -7,11 +7,25 @@ spring:
     gateway:
       server:
         webflux:
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins:
+                  - "http://localhost:4200"
+                allowedMethods:
+                  - GET
+                  - POST
+                  - OPTIONS
+                allowedHeaders: "*"
           routes:
             - id: order-service
               uri: lb://order-service
               predicates:
                 - Path=/orders/**
+            - id: inventory-service
+              uri: lb://inventory-service
+              predicates:
+                - Path=/reservations/**
 eureka:
   client:
     service-url:

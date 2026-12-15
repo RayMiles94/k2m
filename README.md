@@ -9,7 +9,7 @@ Targets **OpenJDK 25**, Spring Boot 3.5.x, Spring Cloud 2025.0.x.
 ## Architecture
 
 ```
-Client -> api-gateway (8080) -> order-service (8081) -> MariaDB orders_db
+Angular (4200) -> api-gateway (8080) -> order-service (8081) -> MariaDB orders_db
                                       |
                                       v  Kafka topic "orders" (3 partitions)
                           +-----------+-------------+
@@ -23,14 +23,16 @@ eureka-server (8761): every service registers here
 
 | Module | Port | Role |
 |---|---|---|
+| frontend (Angular 22) | 4200 | Web UI: place orders, watch them go Pending -> Reserved |
 | eureka-server | 8761 | Service discovery |
-| api-gateway | 8080 | Entry point, routes `/orders/**` to order-service |
+| api-gateway | 8080 | Entry point, routes `/orders/**` and `/reservations/**`, CORS for the frontend |
 | order-service | 8081 | `POST/GET /orders`, saves to MariaDB, publishes event to Kafka |
 | inventory-service | 8082 | Consumes events, stores a reservation in MariaDB (idempotent) |
 | notification-service | 8083 | Consumes the same events (other consumer group) |
 
 ## Prerequisites
 
+- **Node.js 20.19+ / 22 LTS** and npm (for the Angular frontend)
 - **OpenJDK 25** (`java -version` must show 25)
 - **Maven 3.9+** (`mvn -version`, must run on Java 25)
 - **Docker** with Docker Compose v2
@@ -76,7 +78,26 @@ java -jar api-gateway/target/api-gateway-1.0.0.jar
 Check http://localhost:8761: you should see 4 registered instances
 (ORDER-SERVICE, INVENTORY-SERVICE, NOTIFICATION-SERVICE, API-GATEWAY).
 
-### 4. Test
+### 4. Start the Angular frontend
+
+```bash
+./scripts/start-frontend.sh          # or: cd frontend && npm install && npm start
+```
+
+Open **http://localhost:4200**, place an order, and watch the table: the order first shows
+**Pending**, then turns **Reserved** after inventory-service consumed the Kafka event
+(the page refreshes every 3 s).
+
+The gateway URL is set in `frontend/src/app/api.config.ts` (default `http://localhost:8080`).
+The gateway only allows CORS requests from `http://localhost:4200` (see `api-gateway/src/main/resources/application.yml`).
+
+Optional, run the frontend as a container (nginx, also on port 4200):
+
+```bash
+docker compose --profile frontend up -d --build frontend
+```
+
+### 5. Test from the command line
 
 ```bash
 ./scripts/test-order.sh
@@ -96,7 +117,7 @@ Read the data:
 
 ```bash
 curl http://localhost:8080/orders              # through the gateway (MariaDB orders_db)
-curl http://localhost:8082/reservations        # inventory-service directly (inventory_db)
+curl http://localhost:8080/reservations        # through the gateway (inventory-service, inventory_db)
 ```
 
 Inspect the database and the topic:
@@ -108,7 +129,7 @@ docker exec -it demo-kafka /opt/kafka/bin/kafka-console-consumer.sh \
   --bootstrap-server localhost:9092 --topic orders --from-beginning
 ```
 
-### 5. Stop everything
+### 6. Stop everything
 
 ```bash
 ./scripts/stop-all.sh
@@ -135,10 +156,11 @@ docker compose down          # add -v to also delete the DB and Kafka data
 | Gateway returns 503 "Unable to find instance" | Wait ~30 s for Eureka registration, then retry. |
 | Order saved but nothing consumed | Check `docker compose ps` for Kafka, and `logs/*.log`. |
 | `Access denied` on MariaDB | The init script only runs on an empty volume: `docker compose down -v && docker compose up -d`. |
+| Browser shows "Gateway offline" | Start the gateway and wait for Eureka registration. A CORS error in the console means the frontend is not on `http://localhost:4200`. |
 | Port already in use | Change `server.port` in the service's `application.yml`. |
 
 ## Next steps
 
 - Dead-letter topic (`DefaultErrorHandler` + `DeadLetterPublishingRecoverer`)
 - Transactional outbox in order-service (DB write and Kafka send are not atomic here)
-- Dockerfiles for each service and add them to `docker-compose.yml`
+- Dockerfiles for the Spring services too, so the whole stack runs from `docker-compose.yml`
